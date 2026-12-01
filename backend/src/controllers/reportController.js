@@ -3,6 +3,7 @@ const Product = require('../models/Product');
 const Debt = require('../models/Debt');
 const Expense = require('../models/Expense');
 const Customer = require('../models/Customer');
+const StockRestockLog = require('../models/StockRestockLog');
 const {
   periodRange,
   summarizeSalesProfit,
@@ -235,6 +236,9 @@ const getDetailedReport = async (req, res) => {
     const products = await Product.find({ qandalId }).lean();
     const debts = await Debt.find({ qandalId }).sort({ createdAt: -1 }).lean();
     const customers = await Customer.find({ qandalId }).lean();
+    const restockFilter = { qandalId };
+    if (range) restockFilter.createdAt = { $gte: range.start, $lt: range.end };
+    const restockLogs = await StockRestockLog.find(restockFilter).sort({ createdAt: 1 }).lean();
 
     const completedSales = sales.filter((s) => s.paymentStatus !== 'pending' && s.paymentStatus !== 'cancelled');
     const allPeriodSales = sales.filter((s) => s.paymentStatus !== 'cancelled');
@@ -254,6 +258,74 @@ const getDetailedReport = async (req, res) => {
     totalDebtCreated = roundMoney(totalDebtCreated);
 
     const summary = summarizeSalesProfit(completedSales, products);
+
+    // Build per-product restock & sales summary for the period
+    const productById = new Map(products.map((p) => [String(p._id), p]));
+    const salesByProductId = new Map(summary.rows.map((r) => [String(r.productId), r]));
+    const restockMap = new Map();
+
+    restockLogs.forEach((log) => {
+      const pid = String(log.productId);
+      const prod = productById.get(pid);
+      const existing = restockMap.get(pid) || {
+        productId: pid,
+        productName: log.productName || prod?.name || 'Alaab',
+        category: log.category || prod?.category || 'Guud',
+        stockUnit: log.stockUnit || prod?.stockUnit || prod?.unit || 'Xabbo',
+        restockCount: 0,
+        totalRestockedQty: 0,
+        totalRestockCost: 0,
+        currentStock: Number(prod?.stockQuantity) || 0,
+        batches: [],
+      };
+      existing.restockCount += 1;
+      existing.totalRestockedQty = roundMoney(existing.totalRestockedQty + (Number(log.quantityAdded) || 0));
+      existing.totalRestockCost = roundMoney(existing.totalRestockCost + (Number(log.totalCost) || 0));
+      existing.batches.push({
+        _id: log._id,
+        date: log.createdAt,
+        type: log.type,
+        receivedQuantity: log.receivedQuantity,
+        purchaseUnit: log.purchaseUnit,
+        quantityAdded: log.quantityAdded,
+        unitCost: log.unitCost,
+        totalCost: log.totalCost,
+        note: log.note || '',
+      });
+      restockMap.set(pid, existing);
+    });
+
+    // Include sold products too even if they weren't restocked in this period
+    summary.rows.forEach((saleRow) => {
+      const pid = String(saleRow.productId);
+      if (!restockMap.has(pid)) {
+        const prod = productById.get(pid);
+        restockMap.set(pid, {
+          productId: pid,
+          productName: saleRow.productName || prod?.name || 'Alaab',
+          category: prod?.category || 'Guud',
+          stockUnit: prod?.stockUnit || prod?.unit || 'Xabbo',
+          restockCount: 0,
+          totalRestockedQty: 0,
+          totalRestockCost: 0,
+          currentStock: Number(prod?.stockQuantity) || 0,
+          batches: [],
+        });
+      }
+    });
+
+    const restockSummary = Array.from(restockMap.values())
+      .map((entry) => {
+        const saleInfo = salesByProductId.get(entry.productId);
+        return {
+          ...entry,
+          soldQty: saleInfo ? saleInfo.quantitySold : 0,
+          revenue: saleInfo ? saleInfo.revenue : 0,
+          cogs: saleInfo ? saleInfo.cogs : 0,
+          grossProfit: saleInfo ? saleInfo.grossProfit : 0,
+        };
+      })
+      .sort((a, b) => (b.restockCount - a.restockCount) || (b.revenue - a.revenue));
     const totalCostOfGoodsSold = summary.cogs;
     const grossProfit = summary.grossProfit;
     const totalExpenses = roundMoney(expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0));
@@ -410,6 +482,8 @@ const getDetailedReport = async (req, res) => {
         periodRange: range ? { start: range.start, end: range.end, startKey: range.startKey, endKey: range.endKey } : null,
         topProducts: summary.rows.slice(0, 10),
         productsSold: summary.rows,
+        restockSummary,
+        restockLogs,
         categorySales: categorySalesAgg,
         expenseCategories,
         paymentStatusBreakdown,

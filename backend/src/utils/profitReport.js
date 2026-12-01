@@ -71,6 +71,15 @@ const periodRange = (period, { startDate, endDate, now = new Date(), timeZone = 
     next.setUTCMonth(next.getUTCMonth() + 1);
     return range(first, next.toISOString().slice(0, 10));
   }
+  if (period === 'last_month') {
+    const thisFirst = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+    const lastFirst = new Date(thisFirst.getTime());
+    lastFirst.setUTCMonth(lastFirst.getUTCMonth() - 1);
+    return range(lastFirst.toISOString().slice(0, 10), thisFirst.toISOString().slice(0, 10));
+  }
+  if (period === 'last_30_days') {
+    return range(addDaysToKey(today, -29), addDaysToKey(today, 1));
+  }
   if (period === 'year') return range(`${today.slice(0, 4)}-01-01`, `${Number(today.slice(0, 4)) + 1}-01-01`);
   if (isDateKey(startDate) || isDateKey(endDate)) {
     const fromKey = isDateKey(startDate) ? startDate : '1970-01-01';

@@ -43,6 +43,7 @@ import {
   CalendarDays,
   MessageSquare,
   Sliders,
+  History,
   Layers,
   Upload,
   Download,
@@ -501,7 +502,8 @@ export default function QandalDashboard({
   const [isSubmittingProduct, setIsSubmittingProduct] = useState(false);
   const isSubmittingProductRef = useRef(false);
   const [stockReceivingProduct, setStockReceivingProduct] = useState(null);
-  const [stockReceiveForm, setStockReceiveForm] = useState({ quantity: '', purchaseUnit: '', pieceLengths: '' });
+  const [stockReceiveForm, setStockReceiveForm] = useState({ quantity: '', purchaseUnit: '', pieceLengths: '', totalCost: '', note: '' });
+  const [restockHistoryModal, setRestockHistoryModal] = useState(null);
   const [newProduct, setNewProduct] = useState(makeProductForm());
 
   // POS State
@@ -1656,17 +1658,39 @@ Natiijada:
           receivedQuantity: Number(stockReceiveForm.quantity),
           purchaseUnit: stockReceiveForm.purchaseUnit || undefined,
           ...(pieceLengths.length > 0 ? { pieceLengths } : {}),
+          ...(stockReceiveForm.totalCost !== '' && Number(stockReceiveForm.totalCost) >= 0 ? { totalCost: Number(stockReceiveForm.totalCost) } : {}),
+          ...(stockReceiveForm.note ? { note: stockReceiveForm.note } : {}),
         }),
       });
       if (res.success) {
         notify(res.message);
         setStockReceivingProduct(null);
-        setStockReceiveForm({ quantity: '', purchaseUnit: '', pieceLengths: '' });
+        setStockReceiveForm({ quantity: '', purchaseUnit: '', pieceLengths: '', totalCost: '', note: '' });
         loadProducts();
         loadMetrics();
       }
     } catch (err) {
       alert(err.message);
+    }
+  };
+
+  const openRestockHistoryModal = async (product) => {
+    setRestockHistoryModal({ loading: true, product, summary: null, logs: [] });
+    try {
+      const res = await apiFetch(`/api/products/${product._id}/restock-history`);
+      if (res.success) {
+        setRestockHistoryModal({
+          loading: false,
+          product: res.data.product,
+          summary: res.data.summary,
+          logs: res.data.logs || [],
+        });
+      } else {
+        setRestockHistoryModal(null);
+      }
+    } catch (err) {
+      alert(err.message);
+      setRestockHistoryModal(null);
     }
   };
 
@@ -2657,6 +2681,7 @@ Natiijada:
                   { key: 'today', label: isEn ? 'Today' : 'Maanta' },
                   { key: 'yesterday', label: isEn ? 'Yesterday' : 'Shalay' },
                   { key: 'month', label: isEn ? 'This Month' : 'Bishan' },
+                  { key: 'last_month', label: isEn ? 'Last Month' : 'Bishii Hore' },
                   { key: 'all', label: isEn ? 'All' : 'Dhammaan' },
                 ].map((periodOption) => (
                   <button
@@ -4213,12 +4238,22 @@ Natiijada:
                               onClick={() => {
                                 const firstPurchaseUnit = p.purchaseUnits?.[0]?.name || '';
                                 setStockReceivingProduct(p);
-                                setStockReceiveForm({ quantity: '', purchaseUnit: firstPurchaseUnit, pieceLengths: '' });
+                                setStockReceiveForm({ quantity: '', purchaseUnit: firstPurchaseUnit, pieceLengths: '', totalCost: '', note: '' });
                               }}
                               title="Soo geli stock"
                             >
                               <Plus size={12} />
                               <span>Stock</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              style={{ padding: '3px 7px', height: '26px', fontSize: '11px', gap: '3px', color: '#2563eb' }}
+                              onClick={() => openRestockHistoryModal(p)}
+                              title="Taariikhda Soo-gelinta (Restock History)"
+                            >
+                              <History size={12} />
+                              <span>Taariikh</span>
                             </button>
                             <button
                               type="button"
@@ -4999,6 +5034,8 @@ Natiijada:
                     { key: 'today', label: isEn ? 'Today' : 'Maanta' },
                     { key: 'week', label: isEn ? 'Week' : 'Toddobaad' },
                     { key: 'month', label: isEn ? 'Month' : 'Bishan' },
+                    { key: 'last_month', label: isEn ? 'Last Month' : 'Bishii Hore' },
+                    { key: 'last_30_days', label: isEn ? '30 Days' : '30 Maalmood' },
                     { key: 'year', label: isEn ? 'Year' : 'Sanadkan' },
                     { key: 'all', label: isEn ? 'All' : 'Dhammaan' },
                     { key: 'custom', label: isEn ? 'Custom' : 'Dooro' },
@@ -5876,6 +5913,88 @@ Natiijada:
                             )}
                           </tbody>
                         </table>
+                      </div>
+
+                      {/* Restock Batches vs Sales Summary for the Selected Period */}
+                      <div style={{ marginTop: '28px', paddingTop: '20px', borderTop: '1px solid #e2e8f0' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                          <div>
+                            <h3 className="card-title" style={{ fontSize: '16px', margin: 0 }}>
+                              📦 Soo-gelinta (Restock) &amp; Iibka Alaabta ee Muddadan
+                            </h3>
+                            <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: '#64748b' }}>
+                              Waxay ku tusaysaa alaab kasta inta jeer ee la keenay, xogta mar kasta, iyo inta ka soo gashay iibkeeda muddada aad dooratay.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="table-wrapper">
+                          <table className="data-table">
+                            <thead>
+                              <tr>
+                                <th>Alaabta</th>
+                                <th>Inta Jeer La Keenay</th>
+                                <th>Mar Kasta &amp; Tirada</th>
+                                <th>Wadarta La Keenay</th>
+                                <th>Lacagta Soo-iibka</th>
+                                <th>Tirada La Gaday</th>
+                                <th>Dakhliga Iibka ($)</th>
+                                <th>Faa&apos;iidada ($)</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(detailedReport?.restockSummary || [])
+                                .filter((item) => !reportSearch || `${item.productName} ${item.category}`.toLowerCase().includes(reportSearch.toLowerCase()))
+                                .map((item) => (
+                                  <tr key={item.productId}>
+                                    <td style={{ fontWeight: 700, color: '#0f172a' }}>
+                                      <div>{item.productName}</div>
+                                      <div style={{ fontSize: '11px', color: '#64748b' }}>{item.category} • Hadda yaalla: {item.currentStock} {item.stockUnit}</div>
+                                    </td>
+                                    <td>
+                                      <span className={`badge ${item.restockCount > 0 ? 'badge-blue' : 'badge-slate'}`}>
+                                        {item.restockCount} jeer
+                                      </span>
+                                    </td>
+                                    <td style={{ fontSize: '12px', maxWidth: '240px' }}>
+                                      {item.batches && item.batches.length > 0 ? (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                                          {item.batches.map((b, bIdx) => (
+                                            <div key={b._id || bIdx} style={{ background: '#f8fafc', padding: '2px 6px', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
+                                              <strong>{bIdx + 1})</strong> {new Date(b.date).toLocaleDateString()} — <span style={{ color: '#059669', fontWeight: 700 }}>+{b.receivedQuantity} {b.purchaseUnit || item.stockUnit}</span> (${Number(b.totalCost || 0).toFixed(2)})
+                                            </div>
+                                          ))}
+                                        </div>
+                                      ) : (
+                                        <span style={{ color: '#94a3b8' }}>-</span>
+                                      )}
+                                    </td>
+                                    <td style={{ fontWeight: 700, color: '#059669' }}>
+                                      {item.totalRestockedQty > 0 ? `+${item.totalRestockedQty} ${item.stockUnit}` : '-'}
+                                    </td>
+                                    <td style={{ fontWeight: 700 }}>
+                                      ${Number(item.totalRestockCost || 0).toFixed(2)}
+                                    </td>
+                                    <td style={{ fontWeight: 700, color: '#1e40af' }}>
+                                      {item.soldQty > 0 ? `${item.soldQty} ${item.stockUnit}` : '0'}
+                                    </td>
+                                    <td style={{ fontWeight: 800, color: '#0f172a' }}>
+                                      ${Number(item.revenue || 0).toFixed(2)}
+                                    </td>
+                                    <td style={{ fontWeight: 800, color: Number(item.grossProfit || 0) >= 0 ? '#059669' : '#dc2626' }}>
+                                      ${Number(item.grossProfit || 0).toFixed(2)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              {(detailedReport?.restockSummary || []).length === 0 && (
+                                <tr>
+                                  <td colSpan="8" style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
+                                    Weli lama diiwaangelin soo-gelin (Restock) ama iib muddadan gudaheeda.
+                                  </td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     </div>
                   );
@@ -7334,6 +7453,16 @@ Natiijada:
                   </select>
                 </div>
               </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '12px' }}>
+                <div className="form-group">
+                  <label className="form-label">Qiimaha Guud ee Soo-iibka ($ - ikhtiyaari)</label>
+                  <input className="form-input" type="number" min="0" step="0.01" value={stockReceiveForm.totalCost || ''} onChange={(e) => setStockReceiveForm({ ...stockReceiveForm, totalCost: e.target.value })} placeholder="Tusaale: 140.00" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Fiiro Gaar ah / Supplier (ikhtiyaari)</label>
+                  <input className="form-input" type="text" value={stockReceiveForm.note || ''} onChange={(e) => setStockReceiveForm({ ...stockReceiveForm, note: e.target.value })} placeholder="Tusaale: Shixnadda 2-aad" />
+                </div>
+              </div>
               <div style={{ padding: '10px 12px', background: '#ecfdf5', color: '#047857', borderRadius: '10px', fontSize: '12px', marginTop: '4px' }}>
                 Stock-ga waxaa lagu dari doonaa conversion-ka baakadka aad dooratay.
               </div>
@@ -7349,6 +7478,92 @@ Natiijada:
                 <button type="submit" className="btn btn-primary">Soo geli stock-ga</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: RESTOCK HISTORY */}
+      {restockHistoryModal && (
+        <div className="modal-overlay">
+          <div className="modal-card" style={{ maxWidth: '640px' }}>
+            <div className="modal-header">
+              <div>
+                <h2 className="modal-title">📦 Taariikhda Soo-gelinta Alaabta</h2>
+                <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>
+                  {restockHistoryModal.product?.name} — Hadda yaalla: <strong>{restockHistoryModal.product?.currentStock ?? restockHistoryModal.product?.stockQuantity ?? 0} {restockHistoryModal.product?.stockUnit || restockHistoryModal.product?.unit}</strong>
+                </div>
+              </div>
+              <button className="modal-close" type="button" onClick={() => setRestockHistoryModal(null)}><X size={20} /></button>
+            </div>
+
+            {restockHistoryModal.loading ? (
+              <div style={{ padding: '30px', textAlign: 'center', color: '#64748b' }}>Waa la soo rarayo taariikhda...</div>
+            ) : (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '16px' }}>
+                  <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '10px 12px' }}>
+                    <div style={{ fontSize: '11px', color: '#1e40af', fontWeight: 700 }}>Inta Jeer La Keenay</div>
+                    <div style={{ fontSize: '18px', fontWeight: 800, color: '#1e3a8a' }}>{restockHistoryModal.summary?.restockCount || 0} jeer</div>
+                  </div>
+                  <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '10px', padding: '10px 12px' }}>
+                    <div style={{ fontSize: '11px', color: '#065f46', fontWeight: 700 }}>Wadarta La Keenay</div>
+                    <div style={{ fontSize: '18px', fontWeight: 800, color: '#064e3b' }}>{restockHistoryModal.summary?.totalQuantityBrought || 0} {restockHistoryModal.product?.stockUnit}</div>
+                  </div>
+                  <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '10px 12px' }}>
+                    <div style={{ fontSize: '11px', color: '#92400e', fontWeight: 700 }}>Wadarta Soo-iibka</div>
+                    <div style={{ fontSize: '18px', fontWeight: 800, color: '#78350f' }}>${Number(restockHistoryModal.summary?.totalCostSpent || 0).toFixed(2)}</div>
+                  </div>
+                </div>
+
+                {restockHistoryModal.logs.length === 0 ? (
+                  <div style={{ padding: '24px', textAlign: 'center', background: '#f8fafc', borderRadius: '10px', color: '#64748b', fontSize: '13px' }}>
+                    Weli lama diiwaangelin soo-gelin cusub (Restock) wixii ka dambeeyay cusboonaysiintan. Soo-gelin kasta oo cusub halkan ayay ka muuqan doontaa.
+                  </div>
+                ) : (
+                  <div className="table-wrapper" style={{ maxHeight: '340px', overflowY: 'auto' }}>
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Taariikhda</th>
+                          <th>Nooca</th>
+                          <th>Tirada La Keenay</th>
+                          <th>Qiimaha ($)</th>
+                          <th>Stock Hore → Cusub</th>
+                          <th>Fiiro</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {restockHistoryModal.logs.map((log, i) => (
+                          <tr key={log._id || i}>
+                            <td>{restockHistoryModal.logs.length - i}</td>
+                            <td style={{ whiteSpace: 'nowrap', fontSize: '12px' }}>
+                              {new Date(log.createdAt).toLocaleDateString()} {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </td>
+                            <td>
+                              <span className={`badge ${log.type === 'initial' ? 'badge-blue' : 'badge-green'}`}>
+                                {log.type === 'initial' ? 'Bilow' : 'Restock'}
+                              </span>
+                            </td>
+                            <td style={{ fontWeight: 700, color: '#059669' }}>
+                              +{log.receivedQuantity} {log.purchaseUnit || log.stockUnit}
+                              {log.quantityAdded !== log.receivedQuantity ? ` (${log.quantityAdded} ${log.stockUnit})` : ''}
+                            </td>
+                            <td style={{ fontWeight: 700 }}>${Number(log.totalCost || 0).toFixed(2)}</td>
+                            <td style={{ fontSize: '12px', color: '#475569' }}>{log.previousStock} → <strong>{log.newStock}</strong></td>
+                            <td style={{ fontSize: '12px', color: '#64748b' }}>{log.note || '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '18px' }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setRestockHistoryModal(null)}>Xir</button>
+            </div>
           </div>
         </div>
       )}

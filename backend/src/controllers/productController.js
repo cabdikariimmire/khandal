@@ -1,6 +1,7 @@
 const Product = require('../models/Product');
 const Qandal = require('../models/Qandal');
 const ProductCategory = require('../models/ProductCategory');
+const StockRestockLog = require('../models/StockRestockLog');
 const { validateProductConfiguration, resolveProductKind, isTimberProduct } = require('../utils/inventoryRules');
 const {
   isPieceTracked,
@@ -526,6 +527,27 @@ const createProduct = async (req, res) => {
       });
     }
 
+    if (Number(product.stockQuantity) > 0) {
+      await StockRestockLog.create({
+        qandalId,
+        productId: product._id,
+        productName: product.name,
+        category: product.category || 'Guud',
+        type: 'initial',
+        receivedQuantity: Number(product.stockQuantity),
+        purchaseUnit: product.stockUnit || product.unit || 'Xabbo',
+        quantityAdded: Number(product.stockQuantity),
+        stockUnit: product.stockUnit || product.unit || 'Xabbo',
+        unitCost: Number(product.costPrice) || 0,
+        totalCost: Math.round(((Number(product.stockQuantity) * (Number(product.costPrice) || 0)) + Number.EPSILON) * 100) / 100,
+        previousStock: 0,
+        newStock: Number(product.stockQuantity),
+        note: 'Diiwaangelinta hore ee alaabta',
+        createdBy: req.user?._id || null,
+        createdByName: req.user?.fullName || req.user?.username || '',
+      }).catch(() => {});
+    }
+
     return res.status(201).json({
       success: true,
       message: `Alaabta '${product.name}' si guul leh ayaa loo diiwaangeliyey.`,
@@ -746,6 +768,47 @@ const adjustStock = async (req, res) => {
       product.costPrice = ((previousStock * Number(product.costPrice || 0)) + incomingCost) / product.stockQuantity;
     }
 
+    const addedQty = Number(stockDelta);
+    if (addedQty > 0) {
+      const explicitTotalCost = Number(req.body.totalCost);
+      const explicitUnitCost = Number(req.body.unitCost);
+      const resolvedUnitCost = Number.isFinite(explicitUnitCost) && explicitUnitCost >= 0
+        ? explicitUnitCost
+        : (Number.isFinite(explicitTotalCost) && explicitTotalCost >= 0
+          ? explicitTotalCost / addedQty
+          : (Number(selectedPurchaseUnit?.costPrice) > 0
+            ? (Number(selectedPurchaseUnit.costPrice) / (Number(selectedPurchaseUnit.toStock) || 1))
+            : (Number(product.costPrice) || 0)));
+      const resolvedTotalCost = Number.isFinite(explicitTotalCost) && explicitTotalCost >= 0
+        ? Math.round((explicitTotalCost + Number.EPSILON) * 100) / 100
+        : Math.round(((addedQty * resolvedUnitCost) + Number.EPSILON) * 100) / 100;
+
+      if ((Number.isFinite(explicitUnitCost) && explicitUnitCost >= 0) || (Number.isFinite(explicitTotalCost) && explicitTotalCost >= 0)) {
+        if (product.stockQuantity > 0) {
+          product.costPrice = Math.round((((previousStock * Number(product.costPrice || 0)) + resolvedTotalCost) / product.stockQuantity + Number.EPSILON) * 10000) / 10000;
+        }
+      }
+
+      await StockRestockLog.create({
+        qandalId,
+        productId: product._id,
+        productName: product.name,
+        category: product.category || 'Guud',
+        type: 'restock',
+        receivedQuantity: receivedQuantity !== undefined ? Number(receivedQuantity) : addedQty,
+        purchaseUnit: selectedPurchaseUnit?.name || product.stockUnit || product.unit || 'Xabbo',
+        quantityAdded: addedQty,
+        stockUnit: product.stockUnit || product.unit || 'Xabbo',
+        unitCost: Math.round((resolvedUnitCost + Number.EPSILON) * 10000) / 10000,
+        totalCost: resolvedTotalCost,
+        previousStock,
+        newStock: product.stockQuantity,
+        note: String(req.body.note || '').trim(),
+        createdBy: req.user?._id || null,
+        createdByName: req.user?.fullName || req.user?.username || '',
+      }).catch(() => {});
+    }
+
     if (Number(stockDelta) > 0 && isPieceTracked(product)) {
       const pieceLengths = normalizePieceLengths({
         pieceLengths: req.body.pieceLengths,
@@ -784,6 +847,44 @@ const getStockPieces = async (req, res) => {
     if (!product) return res.status(404).json({ success: false, message: 'Alaabtan lama helin.' });
     const pieces = await getProductStockPieces({ productId: product._id, qandalId: req.user.qandalId });
     return res.json({ success: true, data: pieces });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Get restock history (batches) for a product
+// @route   GET /api/products/:id/restock-history
+// @access  Qandal users
+const getProductRestockHistory = async (req, res) => {
+  try {
+    const qandalId = req.user.qandalId;
+    const product = await Product.findOne({ _id: req.params.id, qandalId }).lean();
+    if (!product) return res.status(404).json({ success: false, message: 'Alaabtan lama helin.' });
+
+    const logs = await StockRestockLog.find({ qandalId, productId: product._id })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const totalQuantityBrought = logs.reduce((sum, l) => sum + (Number(l.quantityAdded) || 0), 0);
+    const totalCostSpent = Math.round((logs.reduce((sum, l) => sum + (Number(l.totalCost) || 0), 0) + Number.EPSILON) * 100) / 100;
+
+    return res.json({
+      success: true,
+      data: {
+        product: {
+          _id: product._id,
+          name: product.name,
+          stockUnit: product.stockUnit || product.unit || 'Xabbo',
+          currentStock: product.stockQuantity || 0,
+        },
+        summary: {
+          restockCount: logs.length,
+          totalQuantityBrought,
+          totalCostSpent,
+        },
+        logs,
+      },
+    });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
@@ -879,6 +980,27 @@ const createProductCategory = async (req, res) => {
       hasLength,
       lengths,
     });
+    if (Number(product.stockQuantity) > 0) {
+      await StockRestockLog.create({
+        qandalId,
+        productId: product._id,
+        productName: product.name,
+        category: product.category || 'Guud',
+        type: 'initial',
+        receivedQuantity: Number(product.stockQuantity),
+        purchaseUnit: product.stockUnit || product.unit || 'Xabbo',
+        quantityAdded: Number(product.stockQuantity),
+        stockUnit: product.stockUnit || product.unit || 'Xabbo',
+        unitCost: Number(product.costPrice) || 0,
+        totalCost: Math.round(((Number(product.stockQuantity) * (Number(product.costPrice) || 0)) + Number.EPSILON) * 100) / 100,
+        previousStock: 0,
+        newStock: Number(product.stockQuantity),
+        note: 'Diiwaangelinta hore ee alaabta',
+        createdBy: req.user?._id || null,
+        createdByName: req.user?.fullName || req.user?.username || '',
+      }).catch(() => {});
+    }
+
     return res.status(201).json({ success: true, data: category });
   } catch (error) {
     return res.status(error.code === 11000 ? 409 : 500).json({ success: false, message: error.code === 11000 ? 'Category-kan hore ayuu u jiray.' : error.message });
@@ -1115,6 +1237,7 @@ module.exports = {
   deleteProduct,
   adjustStock,
   getStockPieces,
+  getProductRestockHistory,
   getCategoriesAndUnits,
   updateCategoriesAndUnits,
   getProductCategories,

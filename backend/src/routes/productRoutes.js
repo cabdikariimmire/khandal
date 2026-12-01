@@ -7,6 +7,7 @@ const {
   deleteProduct,
   adjustStock,
   getStockPieces,
+  getProductRestockHistory,
   getCategoriesAndUnits,
   updateCategoriesAndUnits,
   getProductCategories,
@@ -38,5 +39,6 @@ router.put('/:id', requireModule('inventory'), updateProduct);
 router.delete('/:id', requireModule('inventory'), deleteProduct);
 router.post('/:id/adjust-stock', requireModule('inventory'), adjustStock);
 router.get('/:id/stock-pieces', requireModule('inventory'), getStockPieces);
+router.get('/:id/restock-history', requireProductReadAccess, getProductRestockHistory);
 
 module.exports = router;
