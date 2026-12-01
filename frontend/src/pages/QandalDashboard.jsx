@@ -2639,14 +2639,34 @@ Natiijada:
 
               <div className="hero-banner-right">
                 <div className="hero-month-widget">
-                  <button type="button" className="hero-month-nav" title="Bishii hore">
+                  <button
+                    type="button"
+                    className="hero-month-nav"
+                    title="Bishii hore"
+                    onClick={() => {
+                      setDashboardPeriod('last_month');
+                      loadMetrics('last_month');
+                    }}
+                  >
                     <ChevronLeft size={16} />
                   </button>
                   <span className="hero-month-label">
                     <Calendar size={15} style={{ marginRight: '6px', verticalAlign: '-2px' }} />
-                    October 2026
+                    {(() => {
+                      const d = new Date();
+                      if (dashboardPeriod === 'last_month') d.setMonth(d.getMonth() - 1);
+                      return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                    })()}
                   </span>
-                  <button type="button" className="hero-month-nav" title="Bisha xigta">
+                  <button
+                    type="button"
+                    className="hero-month-nav"
+                    title="Bishan"
+                    onClick={() => {
+                      setDashboardPeriod('month');
+                      loadMetrics('month');
+                    }}
+                  >
                     <ChevronRight size={16} />
                   </button>
                 </div>
