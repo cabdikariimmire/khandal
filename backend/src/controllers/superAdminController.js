@@ -1,5 +1,14 @@
 const Qandal = require('../models/Qandal');
 const User = require('../models/User');
+const Product = require('../models/Product');
+const ProductCategory = require('../models/ProductCategory');
+const ProductStockPiece = require('../models/ProductStockPiece');
+const Customer = require('../models/Customer');
+const Supplier = require('../models/Supplier');
+const Sale = require('../models/Sale');
+const Debt = require('../models/Debt');
+const Expense = require('../models/Expense');
+const WebsiteOrder = require('../models/WebsiteOrder');
 const AuditLog = require('../models/AuditLog');
 
 // Helper for platform audit logging
@@ -591,6 +600,178 @@ const getAuditLogs = async (req, res) => {
   }
 };
 
+// @desc    Export full database backup for a single Qandal (Tenant)
+// @route   GET /api/superadmin/qandals/:id/export
+// @access  Super Admin only
+const exportQandalDatabase = async (req, res) => {
+  try {
+    const qandal = await Qandal.findById(req.params.id).lean();
+    if (!qandal) {
+      return res.status(404).json({
+        success: false,
+        message: 'Qandalka lama helin.',
+      });
+    }
+
+    const qandalId = qandal._id;
+    const [
+      users,
+      productCategories,
+      products,
+      productStockPieces,
+      customers,
+      suppliers,
+      sales,
+      debts,
+      expenses,
+      websiteOrders,
+    ] = await Promise.all([
+      User.find({ qandalId }).lean(),
+      ProductCategory.find({ qandalId }).lean(),
+      Product.find({ qandalId }).lean(),
+      ProductStockPiece.find({ qandalId }).lean(),
+      Customer.find({ qandalId }).lean(),
+      Supplier.find({ qandalId }).lean(),
+      Sale.find({ qandalId }).lean(),
+      Debt.find({ qandalId }).lean(),
+      Expense.find({ qandalId }).lean(),
+      WebsiteOrder.find({ qandalId }).lean(),
+    ]);
+
+    const backupPayload = {
+      exportedAt: new Date().toISOString(),
+      formatVersion: '1.0',
+      platform: 'Khandal Multi-Tenant Construction ERP',
+      qandalInfo: {
+        _id: qandal._id,
+        name: qandal.name,
+        code: qandal.code,
+        ownerName: qandal.ownerName,
+        phone: qandal.phone,
+        address: qandal.address,
+      },
+      summary: {
+        users: users.length,
+        productCategories: productCategories.length,
+        products: products.length,
+        productStockPieces: productStockPieces.length,
+        customers: customers.length,
+        suppliers: suppliers.length,
+        sales: sales.length,
+        debts: debts.length,
+        expenses: expenses.length,
+        websiteOrders: websiteOrders.length,
+      },
+      collections: {
+        qandal,
+        users,
+        product_categories: productCategories,
+        products,
+        product_stock_pieces: productStockPieces,
+        customers,
+        suppliers,
+        sales,
+        debts,
+        expenses,
+        website_orders: websiteOrders,
+      },
+    };
+
+    await logAuditAction({
+      action: 'EXPORT_QANDAL_DB',
+      actionType: 'update',
+      description: `Database-ka qandalka '${qandal.name}' (${qandal.code}) waa la soo dejiyay (${sales.length} iib, ${products.length} alaab).`,
+      targetType: 'Qandal',
+      targetName: qandal.name,
+      performedBy: req.user?.fullName || 'Super Admin Guud',
+      severity: 'info',
+    });
+
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const safeCode = String(qandal.code || 'qandal').replace(/[^a-z0-9_-]/gi, '_');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="khandal-${safeCode}-backup-${dateStamp}.json"`);
+    return res.send(JSON.stringify(backupPayload, null, 2));
+  } catch (error) {
+    console.error('[exportQandalDatabase Error]:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Permanently delete a Qandal and all of its tenant data
+// @route   DELETE /api/superadmin/qandals/:id
+// @access  Super Admin only
+const deleteQandal = async (req, res) => {
+  try {
+    const qandal = await Qandal.findById(req.params.id);
+    if (!qandal) {
+      return res.status(404).json({
+        success: false,
+        message: 'Qandalka lama helin.',
+      });
+    }
+
+    const qandalId = qandal._id;
+    const [
+      usersRes,
+      catsRes,
+      productsRes,
+      piecesRes,
+      customersRes,
+      suppliersRes,
+      salesRes,
+      debtsRes,
+      expensesRes,
+      ordersRes,
+    ] = await Promise.all([
+      User.deleteMany({ qandalId }),
+      ProductCategory.deleteMany({ qandalId }),
+      Product.deleteMany({ qandalId }),
+      ProductStockPiece.deleteMany({ qandalId }),
+      Customer.deleteMany({ qandalId }),
+      Supplier.deleteMany({ qandalId }),
+      Sale.deleteMany({ qandalId }),
+      Debt.deleteMany({ qandalId }),
+      Expense.deleteMany({ qandalId }),
+      WebsiteOrder.deleteMany({ qandalId }),
+    ]);
+
+    await Qandal.deleteOne({ _id: qandalId });
+
+    const deletedCounts = {
+      users: usersRes.deletedCount || 0,
+      productCategories: catsRes.deletedCount || 0,
+      products: productsRes.deletedCount || 0,
+      productStockPieces: piecesRes.deletedCount || 0,
+      customers: customersRes.deletedCount || 0,
+      suppliers: suppliersRes.deletedCount || 0,
+      sales: salesRes.deletedCount || 0,
+      debts: debtsRes.deletedCount || 0,
+      expenses: expensesRes.deletedCount || 0,
+      websiteOrders: ordersRes.deletedCount || 0,
+    };
+
+    await logAuditAction({
+      action: 'DELETE_QANDAL',
+      actionType: 'delete',
+      description: `Qandalka '${qandal.name}' (${qandal.code}) iyo dhammaan xogtiisii waa la tirtiray (${deletedCounts.sales} iib, ${deletedCounts.products} alaab, ${deletedCounts.users} shaqaale).`,
+      targetType: 'Qandal',
+      targetName: qandal.name,
+      performedBy: req.user?.fullName || 'Super Admin Guud',
+      severity: 'warning',
+    });
+
+    return res.json({
+      success: true,
+      message: `Qandalka '${qandal.name}' iyo dhammaan database-kiisii si buuxda ayaa loo tirtiray.`,
+      deletedCounts,
+    });
+  } catch (error) {
+    console.error('[deleteQandal Error]:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   getAllQandals,
   createQandal,
@@ -598,6 +779,8 @@ module.exports = {
   toggleQandalStatus,
   updateQandalModules,
   resetQandalAdminPassword,
+  exportQandalDatabase,
+  deleteQandal,
   getAllUsers,
   createUserBySuperAdmin,
   toggleUserStatus,

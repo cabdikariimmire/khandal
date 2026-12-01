@@ -7,6 +7,8 @@ const {
   toggleQandalStatus,
   updateQandalModules,
   resetQandalAdminPassword,
+  exportQandalDatabase,
+  deleteQandal,
   getAllUsers,
   createUserBySuperAdmin,
   toggleUserStatus,
@@ -22,6 +24,8 @@ router.put('/qandals/:id', updateQandal);
 router.patch('/qandals/:id/status', toggleQandalStatus);
 router.patch('/qandals/:id/modules', updateQandalModules);
 router.patch('/qandals/:id/admin-password', resetQandalAdminPassword);
+router.get('/qandals/:id/export', exportQandalDatabase);
+router.delete('/qandals/:id', deleteQandal);
 
 router.get('/users', getAllUsers);
 router.post('/users', createUserBySuperAdmin);

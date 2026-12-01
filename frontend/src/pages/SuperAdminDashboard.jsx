@@ -17,8 +17,12 @@ import {
   ChevronDown,
   User as UserIcon,
   ClipboardList,
+  Download,
+  Trash2,
+  AlertTriangle,
+  Database,
 } from 'lucide-react';
-import { apiFetch, THEME_PALETTES, applyThemeColor } from '../api';
+import { apiFetch, getToken, THEME_PALETTES, applyThemeColor } from '../api';
 import SettingsView from '../components/SettingsView';
 import AuditLogsView from '../components/AuditLogsView';
 import TopHeader from '../components/TopHeader';
@@ -68,6 +72,11 @@ export default function SuperAdminDashboard({
   const [resetPassword, setResetPassword] = useState('');
   const [resettingPassword, setResettingPassword] = useState(false);
   const [showAddUser, setShowAddUser] = useState(false);
+  const [downloadingQandalId, setDownloadingQandalId] = useState(null);
+  const [deleteQandalModal, setDeleteQandalModal] = useState(null);
+  const [deleteBackupDownloaded, setDeleteBackupDownloaded] = useState(false);
+  const [deleteConfirmCode, setDeleteConfirmCode] = useState('');
+  const [deletingQandal, setDeletingQandal] = useState(false);
 
   // New Qandal Form
   const [newQandal, setNewQandal] = useState({
@@ -249,6 +258,76 @@ export default function SuperAdminDashboard({
       alert(err.message);
     } finally {
       setResettingPassword(false);
+    }
+  };
+
+  // Download full database JSON backup for a specific Qandal
+  const handleDownloadQandalDatabase = async (qandal) => {
+    if (!qandal?._id) return false;
+    setDownloadingQandalId(qandal._id);
+    try {
+      const token = getToken();
+      const response = await fetch(`/api/superadmin/qandals/${qandal._id}/export`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.message || 'Soo dejinta database-ku way fashilantay.');
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `khandal-${qandal.code || 'qandal'}-backup-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      showNotification(`Database-ka '${qandal.name}' si guul leh ayaa loo soo dejiyay!`);
+      return true;
+    } catch (err) {
+      alert(err.message);
+      return false;
+    } finally {
+      setDownloadingQandalId(null);
+    }
+  };
+
+  const openDeleteQandalModal = (qandal) => {
+    setDeleteQandalModal(qandal);
+    setDeleteBackupDownloaded(false);
+    setDeleteConfirmCode('');
+  };
+
+  const handleConfirmDeleteQandal = async (e) => {
+    e.preventDefault();
+    if (!deleteQandalModal) return;
+    if (!deleteBackupDownloaded) {
+      alert('Fadlan marka hore soo deji (Download) database-ka dukaanka ka hor intaadan tirtirin!');
+      return;
+    }
+    if (deleteConfirmCode.trim().toLowerCase() !== String(deleteQandalModal.code || '').toLowerCase()) {
+      alert(`Fadlan ku qor koodhka saxda ah ee dukaanka (${deleteQandalModal.code}) si aad u xaqiijiso tirtirista.`);
+      return;
+    }
+
+    setDeletingQandal(true);
+    try {
+      const res = await apiFetch(`/api/superadmin/qandals/${deleteQandalModal._id}`, {
+        method: 'DELETE',
+      });
+      if (res.success) {
+        showNotification(res.message);
+        setDeleteQandalModal(null);
+        setDeleteBackupDownloaded(false);
+        setDeleteConfirmCode('');
+        fetchData();
+      }
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setDeletingQandal(false);
     }
   };
 
@@ -746,6 +825,28 @@ export default function SuperAdminDashboard({
                               <Power size={13} />
                               <span>{q.status === 'active' ? 'Suspend' : 'Active'}</span>
                             </button>
+
+                            <button
+                              id={`btn-backup-${q.code}`}
+                              className="btn-pill-action blue"
+                              disabled={downloadingQandalId === q._id}
+                              onClick={() => handleDownloadQandalDatabase(q)}
+                              title="Soo Deji Database-ka Dukaanka (JSON Backup)"
+                            >
+                              <Download size={13} />
+                              <span>{downloadingQandalId === q._id ? '...' : 'Backup'}</span>
+                            </button>
+
+                            <button
+                              id={`btn-delete-${q.code}`}
+                              className="btn-pill-action"
+                              style={{ background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5' }}
+                              onClick={() => openDeleteQandalModal(q)}
+                              title="Soo Deji Database & Tirtir Dukaanka"
+                            >
+                              <Trash2 size={13} />
+                              <span>Delete</span>
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -868,7 +969,89 @@ export default function SuperAdminDashboard({
 
         {/* TAB 4: SETTINGS / HABAYN */}
         {activeTab === 'settings' && (
-          <SettingsView user={user} onUserUpdated={onUserUpdated} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+            <SettingsView user={user} onUserUpdated={onUserUpdated} />
+
+            {/* Tenant Database Backup & Delete Management */}
+            <div className="table-container" style={{ padding: '22px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Database size={18} color="#2563eb" />
+                    <span>Maamulka Database-ka &amp; Tirtirista Dukaammada</span>
+                  </h3>
+                  <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
+                    Soo deji (Download) xogta dukaan kasta waqti kasta, ama si ammaan ah u tirtir dukaan heshiiska ka baxay adigoo marka hore database-kiisa soo dejinaya.
+                  </p>
+                </div>
+              </div>
+
+              <div className="table-responsive">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Dukaanka (Qandal)</th>
+                      <th>Code</th>
+                      <th>Milkiilaha</th>
+                      <th>Xaaladda</th>
+                      <th style={{ textAlign: 'right' }}>Maamulka Database-ka</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {qandals.map((q) => (
+                      <tr key={q._id}>
+                        <td style={{ fontWeight: 700, color: '#0f172a' }}>{q.name}</td>
+                        <td><code style={{ background: '#f1f5f9', padding: '2px 7px', borderRadius: '6px', fontSize: '12px' }}>{q.code}</code></td>
+                        <td>{q.ownerName || q.admin?.fullName || '-'}</td>
+                        <td>
+                          <span className={`badge ${q.status === 'active' ? 'badge-green' : 'badge-red'}`}>
+                            {q.status === 'active' ? 'Active' : 'Suspended'}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              disabled={downloadingQandalId === q._id}
+                              onClick={() => handleDownloadQandalDatabase(q)}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                            >
+                              <Download size={14} />
+                              <span>{downloadingQandalId === q._id ? 'Waa la soo dejinayaa...' : 'Soo Deji Database'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => openDeleteQandalModal(q)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                background: '#dc2626',
+                                color: '#ffffff',
+                                border: 'none',
+                              }}
+                            >
+                              <Trash2 size={14} />
+                              <span>Tirtir Dukaanka</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {qandals.length === 0 && (
+                      <tr>
+                        <td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
+                          Wax dukaan ah lama diiwaangelin.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         )}
       </main>
 
@@ -1477,6 +1660,102 @@ export default function SuperAdminDashboard({
                 </button>
                 <button type="submit" className="btn btn-primary">
                   Abuur User-ka
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* MODAL: BACKUP & DELETE QANDAL */}
+      {deleteQandalModal && (
+        <div className="modal-overlay">
+          <div className="modal-card" style={{ maxWidth: '480px' }}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <AlertTriangle size={20} />
+                </div>
+                <div>
+                  <h2 className="modal-title" style={{ color: '#991b1b' }}>Tirtir Dukaanka &amp; Soo Deji Xogta</h2>
+                  <div style={{ fontSize: '12px', color: '#64748b' }}>
+                    {deleteQandalModal.name} (<code>{deleteQandalModal.code}</code>)
+                  </div>
+                </div>
+              </div>
+              <button className="modal-close" onClick={() => setDeleteQandalModal(null)}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', padding: '12px 14px', marginBottom: '16px', fontSize: '13px', color: '#7f1d1d', lineHeight: 1.5 }}>
+              <strong>Digniin:</strong> Tirtirista dukaankan waxay gebi ahaanba tirtiraysaa dhammaan alaabta, iibka, deymaha, macaamiisha, iyo shaqaalaha dukaankan. Si milkiilaha loo siiyo xogtiisa, <strong>waa inaad marka hore soo dejisaa (Download) Database-ka</strong> ka hor intaadan tirtirin!
+            </div>
+
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px', marginBottom: '16px' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#1e293b', marginBottom: '8px' }}>
+                Tallaabada 1: Soo Deji Database-ka Dukaanka (Waajib)
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={downloadingQandalId === deleteQandalModal._id}
+                onClick={async () => {
+                  const ok = await handleDownloadQandalDatabase(deleteQandalModal);
+                  if (ok) setDeleteBackupDownloaded(true);
+                }}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: deleteBackupDownloaded ? '#059669' : '#2563eb' }}
+              >
+                {deleteBackupDownloaded ? <CheckCircle2 size={16} /> : <Download size={16} />}
+                <span>
+                  {downloadingQandalId === deleteQandalModal._id
+                    ? 'Waa la soo dejinayaa...'
+                    : deleteBackupDownloaded
+                      ? 'Database-ka waa la soo dejiyay (Mar kale soo deji)'
+                      : 'Soo Deji Database-ka (Download JSON)'}
+                </span>
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmDeleteQandal}>
+              <div className="form-group">
+                <label className="form-label" style={{ fontSize: '12.5px' }}>
+                  Tallaabada 2: Ku qor koodhka dukaanka (<strong>{deleteQandalModal.code}</strong>) si aad u xaqiijiso tirtirista:
+                </label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder={deleteQandalModal.code}
+                  value={deleteConfirmCode}
+                  onChange={(e) => setDeleteConfirmCode(e.target.value)}
+                  disabled={!deleteBackupDownloaded}
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '18px' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setDeleteQandalModal(null)}
+                  disabled={deletingQandal}
+                >
+                  Ka noqo
+                </button>
+                <button
+                  type="submit"
+                  className="btn"
+                  disabled={!deleteBackupDownloaded || deletingQandal || deleteConfirmCode.trim().toLowerCase() !== String(deleteQandalModal.code || '').toLowerCase()}
+                  style={{
+                    background: (!deleteBackupDownloaded || deleteConfirmCode.trim().toLowerCase() !== String(deleteQandalModal.code || '').toLowerCase()) ? '#cbd5e1' : '#dc2626',
+                    color: '#ffffff',
+                    border: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <Trash2 size={15} />
+                  <span>{deletingQandal ? 'Waa la tirtirayaa...' : 'Tirtir Dukaanka Hadda'}</span>
                 </button>
               </div>
             </form>

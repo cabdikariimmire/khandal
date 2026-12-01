@@ -15,6 +15,7 @@ backend/public/
 
 # Deployment archives & logs
 deployment/*.zip
+khangxld_khandal*.sql
 *.log
 npm-debug.log*
 
