@@ -1,0 +1,75 @@
+# Khandal Deployment Releases
+
+- **v1** (Initial Namecheap cPanel MySQL Production Release): `frontend-v1.zip`, `backend-v1.zip`, `khandal_database-v1.sql`
+
+- **v1.1** (2026-11-13T16:24:15.044Z): `frontend-v1.1.zip`, `backend-v1.1.zip`
+- **v1.2** (2026-11-13T17:32:42.836Z): `frontend-v1.2.zip`, `backend-v1.2.zip`
+- **v2** (2026-11-13T18:14:23.133Z): `frontend-v2.zip`, `backend-v2.zip`
+- **v2.1** (2026-11-13T18:33:06.729Z): `frontend-v2.1.zip`, `backend-v2.1.zip`
+- **v2.2** (2026-11-14T10:19:14.759Z): `frontend-v2.2.zip`, `backend-v2.2.zip`
+- **v2.3** (2026-11-14T13:08:15.439Z): `frontend-v2.3.zip`, `backend-v2.3.zip`
+- **v2.3** (2026-11-14T13:33:49.964Z): `frontend-v2.3.zip`, `backend-v2.3.zip`
+- **v2.3** (2026-11-14T13:37:01.680Z): `frontend-v2.3.zip`, `backend-v2.3.zip`
+- **v2.3** (2026-11-14T13:45:54.656Z): `frontend-v2.3.zip`, `backend-v2.3.zip`
+- **v2.3** (2026-11-14T13:49:29.676Z): `frontend-v2.3.zip`, `backend-v2.3.zip`
+- **v2.3** (2026-11-14T13:54:02.867Z): `frontend-v2.3.zip`, `backend-v2.3.zip`
+- **v2.4** (2026-11-14T14:42:34.893Z): `frontend-v2.4.zip`, `backend-v2.4.zip`
+- **v2.5** (2026-11-15T05:25:01.229Z): `frontend-v2.5.zip`, `backend-v2.5.zip`
+- **v2.5** (2026-11-15T08:23:08.944Z): `frontend-v2.5.zip`, `backend-v2.5.zip`
+- **v2.5** (2026-11-15T09:33:39.250Z): `frontend-v2.5.zip`, `backend-v2.5.zip`
+- **v2.5** (2026-11-15T09:53:33.473Z): `frontend-v2.5.zip`, `backend-v2.5.zip`
+- **v2.6** (2026-11-15T09:54:51.690Z): `frontend-v2.6.zip`, `backend-v2.6.zip`
+  - **Mobile Responsive Polish:**
+    - Liiska alaabta (Inventory Table) lagu celiyey shaxdii caadiga ahayd oo alaab kastaa ku fadhido **1 line oo qura** oo siman.
+    - Badhamada sare (`Daji`, `Ku shub`, `Qaybaha`, `+ Alaab`) iyo Subtabs-ka oo laga dhigay **1 line oo kooban** (`height: 32px`).
+    - Foomka Diiwaangelinta Alaabta Cusub (Add Product Modal) oo 4-ta Qaab laga dhigay **2x2 Grid**, sanduuqyada gelinta iyo dropdown-yadana loo habeeyey qaab mobile oo isu dheellitiran.
+    - Shaashadaha Reports, Dulmarka Guud, Macaamiisha, iyo Sub-types Manager oo loo habeeyey mobilka.
+- **v2.6 & v2.7** (2026-11-15 - 3-Agent Swarm Report Upgrade): `frontend-v2.6.zip` / `frontend-v2.7.zip`, `backend-v2.6.zip` / `backend-v2.7.zip`
+  - **Designer Agent:**
+    - Segmented period controls (`Maanta`, `Toddobaad`, `Bishan`, `Sanadkan`, `Dhammaan`, `Custom`).
+    - Subtabs-ka horizontal scrolling (`Guud`, `Iibka`, `Stock-ga`, `Deymaha`, `Kharashaadka`, `Macaamiisha`) oo wata live counter badges.
+    - 4-column desktop KPI grid & responsive 2x2 mobile grid.
+    - P&L breakdown cards iyo miisaska faahfaahinta.
+  - **Frontend Agent:**
+    - Inline Custom Date Range picker (`startDate` / `endDate`).
+    - Multi-sheet Excel export (`handleExportReportExcel`) iyo Quick Print.
+    - Universal search filter ka shaqeynaya dhammaan 6-da subtab.
+    - POS toos looga gelin karo tirada (tusaale 10 ama 20 xabbo) halkii laga riixi lahaa `+` kaliya.
+  - **Backend Agent:**
+    - Period aggregation timezone-safe (Africa/Nairobi).
+    - Truncation bug fix: laga saaray `.slice(0, 15)` si dhammaan iibka xilliga loo soo celiyo.
+    - Endpoints cusub: `/breakdown`, `/modules`, `/module-summary`.
+    - Automated test suite `backend/test/reportAnalytics.test.js` (28/28 tests passing).
+- **v2.6 & v2.7** (2026-11-15 - 24-Hour Sale Return / Void & Duplicate Protection): `frontend-v2.6.zip` / `frontend-v2.7.zip`, `backend-v2.6.zip` / `backend-v2.7.zip`
+  - **Dib-u-celinta Iibka Khaldamay (24-Hour Sale Void / Return):**
+    - Qof kasta oo iib khaldan diiwaangeliya (ama hal alaab oo 3 jeer la gaday sidii kugu dhacday) wuxuu hadda iibkaas dib ugu celin karaa muddo 24 saacadood gudahood ah.
+    - **Stock Restoration:** Dhammaan alaabtii ku jirtay iibka waxay toos dib ugu noqonaysaa Bakhaarka (Stock-ga alaabtu wuu kordhayaa isla markiiba).
+    - **Debt Reversal:** Haddii iibku deyn ahaa, xisaabta deynta waa la baabi'inayaa, deynta macmiilkana waa laga jarayaa.
+    - **Revenue & Profit:** Iibka la celiyey laguma darayo dakhliga iyo faa'iidada warbixinta (Reports), waxaana lagu calaamadinayaa "La Celiyey / La Baajiyey".
+    - **POS Double-Click Guard:** Waxaa badhanka checkout-ka lagu daray ilaalinta gujinta degdegga ah (Double-click guard) si qofku uusan hal mar dhowr jeer u gujin isagoo moodaya inuusan qaban.
+    - **Receipt & Tables:** Badhanka "Dib u celi (24h)" wuxuu ka muuqdaa POS History, Dashboard Recent Sales, Reports Sales Table, iyo Rasiidka (Receipt Modal).
+    - **Automated Tests:** 34/34 tests passed.
+- **v2.8 & v2.6 (Updated)** (2026-11-16 - Progressive Web App & 3-Day Offline System): `frontend-v2.8.zip` / `frontend-v2.6.zip`, `backend-v2.8.zip` / `backend-v2.6.zip`
+  - **PWA Installation:**
+    - App-ka waxaa toos loogu soo degsan karaa Computer-ka (Desktop PWA) iyo Mobilka (Add to Home Screen).
+    - Service Worker (`sw.js`) iyo Web Manifest (`manifest.json`) oo xafidaya dhammaan bogagga iyo hantida app-ka si uu offline ugu furmo.
+  - **Muddada 3-da Maalmood ah ee Offline-ka (72-Hour Policy):**
+    - Saacad-tiriye (Countdown Banner) xagga sare kaga yaal: *"🟡 Qaabka Bilaa Internet-ka (Offline) • Waxaa kuu haray: [X maalmood iyo Y saac]"*.
+    - Haddii 72 saac (3 maalmood) dhammaato iyadoo aan internet la helin, iibka cusub si kumeel-gaar ah ayuu u xirmayaa ilaa internet lagu xiro si xogta loo hubiyo.
+  - **IndexedDB & Offline POS Engine:**
+    - Iibinta bilaa internet-ka ah ee POS-ka: qasnajigu wax buu iibin karaa, stock-ga maxalliga ah wuu ka jarayaa, rasiidhkana wuu daabacan karaa (`INV-OFF-...`).
+  - **Storefront QR Offline Support:**
+    - Macmiilku wuxuu offline ku dhex mari karaa alaabta dukaanka ee ku keydsan PWA-da, dalabkiisana wuu gudbin karaa.
+  - **Background Auto-Sync Engine:**
+    - Isla marka internet-ka dib loo helo, dhammaan iibyadii iyo dalabyadii offline-ka ahaa waxay toos ugu shubmayaan server-ka dhexe (`/api/sales/sync-batch`), iyadoo la dhowrayo taariikhdii saxda ahayd ee la iibiyey.
+  - **Automated Tests:** 37/37 tests passed.
+- **v2.9 (Official Production Release)** (2026-11-16): `frontend-v2.9.zip`, `backend-v2.9.zip`
+  - **PWA (Progressive Web App):** Installable on Desktop & Mobile with manifest, app icons, and offline service worker.
+  - **3-Day Offline System (72h Policy):**
+    - Saacad-tiriye (Offline Countdown Banner) xagga sare ku yaal.
+    - POS Offline Sale Engine: iibinta, daabacaadda rasiidka, iyo stock jarista maxalliga ah inta internet la'aan tahay.
+    - 72 saacadood ka dib wuxuu xirayaa iibka cusub ilaa internet lagu xiro.
+  - **Offline Login Fallback:** Isticmaalaha horay u galay computer-ka wuu gali karaa xitaa haddii internet-ku go'an yahay.
+  - **Auto-Sync Engine:** Toos ugu shuba iibyadii offline-ka ahaa server-ka dhexe marka internet-ka dib loo helo (`/api/sales/sync-batch`).
+  - **Storefront QR Offline:** Macaamiishu waxay offline ku dhex mari karaan alaabta dukaanka.
+  - **Automated Tests:** 37/37 tests passed.
