@@ -7,7 +7,7 @@
  * - Update notification & SKIP_WAITING handling
  */
 
-const CACHE_VERSION = 'v1.0.1';
+const CACHE_VERSION = 'v1.0.2';
 const STATIC_CACHE_NAME = `khandal-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE_NAME = `khandal-runtime-${CACHE_VERSION}`;
 
