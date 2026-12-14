@@ -9,6 +9,7 @@ import {
   MessageCircle,
   Phone,
   Plus,
+  Receipt,
   Search,
   ShoppingBag,
   Users,
@@ -244,8 +245,53 @@ export default function CustomersSection({
             <div className="cust-orders-list">
               {selected.debts.map((d) => {
                 const isActiveDebt = d.status === 'active' && Number(d.remainingAmount || 0) > 0;
+                const linkedSale = d.saleId
+                  ? (salesHistory || []).find((s) => String(s._id) === String(d.saleId))
+                  : null;
+                const debtItems = linkedSale?.items || [];
+                const handleOpenDebtReceipt = () => {
+                  if (!onViewReceipt) return;
+                  if (linkedSale) {
+                    onViewReceipt(linkedSale);
+                    return;
+                  }
+                  const orig = Number(d.originalAmount || 0);
+                  const rem = Number(d.remainingAmount || 0);
+                  const paid = Math.max(0, orig - rem);
+                  onViewReceipt({
+                    _id: d._id,
+                    invoiceNumber: `DEYN-${String(d._id || '').slice(-5).toUpperCase()}`,
+                    customerName: selected.name,
+                    customerPhone: selected.phone || d.partyPhone || '',
+                    createdAt: d.createdAt,
+                    items: [
+                      {
+                        productName: d.title || 'Deyn',
+                        quantity: 1,
+                        unit: 'Deyn',
+                        unitPrice: orig,
+                        subtotal: orig,
+                      },
+                    ],
+                    totalAmount: orig,
+                    amountPaid: paid,
+                    debtAmount: rem,
+                    paymentStatus:
+                      d.status === 'cleared' || rem <= 0
+                        ? 'paid'
+                        : paid > 0
+                        ? 'partial'
+                        : 'debt',
+                    paymentNote: d.notes || d.title || 'Deyn',
+                  });
+                };
+
                 return (
-                  <div key={d._id} className="cust-order-item">
+                  <div
+                    key={d._id}
+                    className={`cust-order-item ${onViewReceipt ? 'is-clickable' : ''}`}
+                    onClick={handleOpenDebtReceipt}
+                  >
                     <div className="cust-order-banner">
                       <span className="cust-order-date">
                         <Calendar size={13} />
@@ -253,18 +299,56 @@ export default function CustomersSection({
                           {d.createdAt ? new Date(d.createdAt).toLocaleDateString() : '-'}
                         </span>
                       </span>
-                      <span>{isActiveDebt ? 'Deyn Furran' : 'La Bixiyey'}</span>
-                    </div>
-                    <div className="cust-order-footer">
-                      <span className="cust-order-count">
-                        {d.title || 'Deyn'}
+                      <span>
+                        {linkedSale?.invoiceNumber ? `#${linkedSale.invoiceNumber} · ` : ''}
+                        {isActiveDebt ? 'Deyn Furran' : 'La Bixiyey'}
                       </span>
-                      <strong
-                        className="cust-order-total"
-                        style={{ color: isActiveDebt ? '#e11d48' : '#047857' }}
-                      >
-                        {formatMoney(isActiveDebt ? d.remainingAmount : d.originalAmount)}
-                      </strong>
+                    </div>
+
+                    {debtItems.length > 0 && (
+                      <div className="cust-order-items-list">
+                        {debtItems.map((it, idx) => (
+                          <div key={`${d._id}-it-${idx}`} className="cust-order-item-row">
+                            <span className="cust-order-item-name">
+                              {it.productName || it.name || 'Alaab'}
+                              <small className="cust-order-item-qty">
+                                {' '}
+                                × {it.isAmountSale ? formatMoney(it.amount) : `${it.quantity} ${it.saleUnit || it.unit || ''}`.trim()}
+                              </small>
+                            </span>
+                            <span className="cust-order-item-price">
+                              {formatMoney(it.subtotal ?? (Number(it.quantity || 0) * Number(it.unitPrice || 0)))}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="cust-order-footer">
+                      <div className="cust-order-footer-left">
+                        <span className="cust-order-count">
+                          {d.title || 'Deyn'}
+                        </span>
+                        <strong
+                          className="cust-order-total"
+                          style={{ color: isActiveDebt ? '#e11d48' : '#047857' }}
+                        >
+                          {formatMoney(isActiveDebt ? d.remainingAmount : d.originalAmount)}
+                        </strong>
+                      </div>
+                      {onViewReceipt && (
+                        <button
+                          type="button"
+                          className="cust-receipt-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenDebtReceipt();
+                          }}
+                        >
+                          <Receipt size={13} />
+                          <span>Rasiidka</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -289,6 +373,7 @@ export default function CustomersSection({
               {orders.map((o) => {
                 const orderTotal = Number(o.totalAmount ?? o.total ?? 0);
                 const orderNum = o.invoiceNumber || o.orderNumber || String(o._id || '').slice(-6);
+                const orderItems = Array.isArray(o.items) ? o.items : [];
                 return (
                   <div
                     key={o._id || orderNum}
@@ -304,13 +389,48 @@ export default function CustomersSection({
                       </span>
                       <span>#{orderNum}</span>
                     </div>
+
+                    {orderItems.length > 0 && (
+                      <div className="cust-order-items-list">
+                        {orderItems.map((it, idx) => (
+                          <div key={`${o._id || orderNum}-it-${idx}`} className="cust-order-item-row">
+                            <span className="cust-order-item-name">
+                              {it.productName || it.name || 'Alaab'}
+                              <small className="cust-order-item-qty">
+                                {' '}
+                                × {it.isAmountSale ? formatMoney(it.amount) : `${it.quantity} ${it.saleUnit || it.unit || ''}`.trim()}
+                              </small>
+                            </span>
+                            <span className="cust-order-item-price">
+                              {formatMoney(it.subtotal ?? (Number(it.quantity || 0) * Number(it.unitPrice || 0)))}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
                     <div className="cust-order-footer">
-                      <span className="cust-order-count">
-                        {o.items?.length || 0} shay
-                      </span>
-                      <strong className="cust-order-total">
-                        {formatMoney(orderTotal)}
-                      </strong>
+                      <div className="cust-order-footer-left">
+                        <span className="cust-order-count">
+                          {orderItems.length} shay
+                        </span>
+                        <strong className="cust-order-total">
+                          {formatMoney(orderTotal)}
+                        </strong>
+                      </div>
+                      {onViewReceipt && (
+                        <button
+                          type="button"
+                          className="cust-receipt-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onViewReceipt(o);
+                          }}
+                        >
+                          <Receipt size={13} />
+                          <span>Rasiidka</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
