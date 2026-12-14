@@ -508,6 +508,7 @@ export default function QandalDashboard({
 
   // POS State
   const [cart, setCart] = useState([]);
+  const [posDrawerOpen, setPosDrawerOpen] = useState(false);
   const [posSaleUnitByProduct, setPosSaleUnitByProduct] = useState({});
   const [paymentMode, setPaymentMode] = useState('cash'); // 'cash' | 'credit'
   const [saleCustomerName, setSaleCustomerName] = useState('');
@@ -1013,6 +1014,21 @@ export default function QandalDashboard({
     loadProducts();
   }, [productSearch, selectedCategory]);
 
+  useEffect(() => {
+    if (cart.length === 0 || currentTab !== 'sales') {
+      setPosDrawerOpen(false);
+    }
+  }, [cart.length, currentTab]);
+
+  useEffect(() => {
+    if (!posDrawerOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setPosDrawerOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [posDrawerOpen]);
+
   // Cart logic with strict stock limit check
   const addToCart = (product, selectedSaleUnit = null) => {
     if (product.status === 'inactive') {
@@ -1205,6 +1221,7 @@ export default function QandalDashboard({
   const cartSubtotalAfterItemDiscounts = Math.max(0, cartRawSubtotal - cartItemDiscounts);
   const orderDiscountNum = Math.max(0, Math.min(cartSubtotalAfterItemDiscounts, Number(saleOrderDiscount) || 0));
   const cartTotal = Math.max(0, cartSubtotalAfterItemDiscounts - orderDiscountNum);
+  const cartTotalQty = Number(cart.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0).toFixed(3));
   const isCash = paymentMode === 'cash';
   const isPending = paymentMode === 'pending';
   const isCredit = paymentMode === 'credit';
@@ -1314,6 +1331,7 @@ export default function QandalDashboard({
 
       // 5. Clear cart and reset form
       setCart([]);
+      setPosDrawerOpen(false);
       setSaleCustomerName('');
       setSaleCustomerPhone('');
       setSaleAmountPaid('');
@@ -1376,6 +1394,7 @@ export default function QandalDashboard({
         }
         setCompletedSale(res.data);
         setCart([]);
+        setPosDrawerOpen(false);
         setSaleCustomerName('');
         setSaleCustomerPhone('');
         setSaleAmountPaid('');
@@ -3218,7 +3237,7 @@ Natiijada:
             {/* POS Main Terminal Layout */}
             <div className="pos-container">
               {/* Left Column: Product Selection & Catalog */}
-              <div className="pos-catalog-panel">
+              <div className={`pos-catalog-panel ${cart.length > 0 ? 'has-floating-cart' : ''}`}>
                 <div className="card" style={{ padding: '18px' }}>
                   {/* Category Chips Bar */}
                   <div className="category-chips">
@@ -3459,61 +3478,99 @@ Natiijada:
                   </div>
                 </div>
 
+                {/* 1. Floating Bottom Cart Bar (Mobile only) */}
                 {cart.length > 0 && (
-                  <button
-                    type="button"
-                    className="pos-mobile-cart-bar"
-                    onClick={() => document.getElementById('pos-register-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                  >
-                    <span className="pos-mobile-cart-summary">
-                      <ShoppingCart size={16} />
-                      <span>
-                        {cart.length} shey • ${Number(cartTotal || 0).toFixed(2)}
-                      </span>
-                    </span>
-                    <span className="pos-mobile-cart-cta">Eeg Rasiidka ↓</span>
-                  </button>
+                  <div className="pos-mobile-cart-wrap">
+                    <button
+                      type="button"
+                      className="pos-mobile-cart-bar"
+                      onClick={() => setPosDrawerOpen(true)}
+                    >
+                      <div className="pos-mobile-cart-left">
+                        <div className="pos-mobile-cart-icon-box">
+                          <ShoppingCart size={20} />
+                          <span className="pos-mobile-cart-badge">{cart.length}</span>
+                        </div>
+                        <div className="pos-mobile-cart-text">
+                          <p className="pos-mobile-cart-title">Rasiidka &amp; Bixinta</p>
+                          <p className="pos-mobile-cart-sub">{cartTotalQty} xabbo</p>
+                        </div>
+                      </div>
+
+                      <div className="pos-mobile-cart-right">
+                        <span className="pos-mobile-cart-total">
+                          ${Number(cartTotal || 0).toFixed(2)}
+                        </span>
+                        <span className="pos-mobile-cart-cta">Fur →</span>
+                      </div>
+                    </button>
+                  </div>
                 )}
               </div>
 
-              {/* Right Column: Checkout Cart Register (Minimal Fields, 1-Click Cash) */}
-              <div id="pos-register-panel" className="pos-register-panel">
-                {/* Register Header */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '12px', borderBottom: '1px solid #f1f5f9' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Receipt size={22} color="#2563eb" />
-                    <h2 className="card-title" style={{ margin: 0, fontSize: '18px' }}>
-                      Rasiidka Iibka
-                    </h2>
+              {/* 2. Right Column (Desktop) / Bottom Sheet Drawer (Mobile) */}
+              <div
+                className={`pos-register-drawer-root ${posDrawerOpen ? 'is-open' : ''}`}
+                role={posDrawerOpen ? 'dialog' : undefined}
+                aria-modal={posDrawerOpen ? 'true' : undefined}
+                aria-label="Rasiidka Iibka"
+              >
+                <div
+                  className="pos-register-backdrop"
+                  onClick={() => setPosDrawerOpen(false)}
+                />
+                <div id="pos-register-panel" className="pos-register-panel">
+                  <div className="pos-drawer-handle-wrap" aria-hidden="true">
+                    <span className="pos-drawer-handle" />
                   </div>
+                  {/* Register Header */}
+                  <div className="pos-register-header">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Receipt size={22} color="#2563eb" />
+                      <h2 className="card-title" style={{ margin: 0, fontSize: '18px' }}>
+                        Rasiidka Iibka
+                      </h2>
+                    </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span className="badge badge-blue">
-                      {Number(cart.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0).toFixed(3))} xabbo
-                    </span>
-                    {cart.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span className="badge badge-blue">
+                        {cartTotalQty} xabbo
+                      </span>
+                      {cart.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCart([]);
+                            setSaleOrderDiscount('');
+                            setPosDrawerOpen(false);
+                          }}
+                          title="Faaruqi Cart-ka"
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#ef4444',
+                            cursor: 'pointer',
+                            padding: '4px',
+                            display: 'flex',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => {
-                          setCart([]);
-                          setSaleOrderDiscount('');
-                        }}
-                        title="Faaruqi Cart-ka"
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#ef4444',
-                          cursor: 'pointer',
-                          padding: '4px',
-                          display: 'flex',
-                          alignItems: 'center',
-                        }}
+                        className="pos-drawer-close-btn"
+                        onClick={() => setPosDrawerOpen(false)}
+                        aria-label="Xir Rasiidka"
                       >
-                        <Trash2 size={16} />
+                        <X size={18} />
                       </button>
-                    )}
+                    </div>
                   </div>
-                </div>
+
+                  {/* Scrollable Register Body */}
+                  <div className="pos-register-body">
 
                 {/* Cart Items List */}
                 {cart.length === 0 ? (
@@ -4009,6 +4066,8 @@ Natiijada:
                     </button>
                   </div>
                 </form>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

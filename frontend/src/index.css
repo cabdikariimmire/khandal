@@ -2107,8 +2107,43 @@ body {
   min-width: 0;
 }
 
-.pos-mobile-cart-bar {
+.pos-mobile-cart-wrap {
   display: none;
+}
+
+.pos-register-drawer-root {
+  display: contents;
+}
+
+.pos-register-backdrop,
+.pos-drawer-handle-wrap,
+.pos-drawer-close-btn {
+  display: none;
+}
+
+.pos-register-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.pos-register-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@keyframes posSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (max-width: 1100px) {
@@ -2116,37 +2151,217 @@ body {
     grid-template-columns: 1fr;
   }
 
-  .pos-mobile-cart-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    position: sticky;
-    bottom: 12px;
-    z-index: 40;
-    width: 100%;
-    padding: 12px 16px;
-    border-radius: 14px;
-    border: none;
-    background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
-    color: #ffffff;
-    font-weight: 700;
-    font-size: 14px;
-    box-shadow: 0 10px 25px rgba(37, 99, 235, 0.35);
-    cursor: pointer;
+  .pos-catalog-panel.has-floating-cart {
+    padding-bottom: 88px;
   }
 
-  .pos-mobile-cart-summary {
-    display: inline-flex;
+  /* 1. Floating Bottom Cart Bar (Mobile only) */
+  .pos-mobile-cart-wrap {
+    display: block;
+    position: fixed;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    right: 12px;
+    z-index: 900;
+  }
+
+  .pos-mobile-cart-bar {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-radius: 16px;
+    background: linear-gradient(to right, var(--primary-hover), var(--primary));
+    padding: 12px 16px;
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 18px 30px -6px var(--primary-glow), 0 8px 14px -6px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+
+  .pos-mobile-cart-bar:active {
+    transform: scale(0.98);
+  }
+
+  .pos-mobile-cart-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .pos-mobile-cart-icon-box {
+    position: relative;
+    display: flex;
+    width: 38px;
+    height: 38px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.16);
+    flex-shrink: 0;
+  }
+
+  .pos-mobile-cart-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    display: flex;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background: #f43f5e;
+    font-size: 10.5px;
+    font-weight: 900;
+    color: #ffffff;
+    box-shadow: 0 0 0 2px var(--primary-hover);
+  }
+
+  .pos-mobile-cart-text {
+    text-align: left;
+    min-width: 0;
+  }
+
+  .pos-mobile-cart-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pos-mobile-cart-sub {
+    margin: 2px 0 0;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .pos-mobile-cart-right {
+    display: flex;
     align-items: center;
     gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .pos-mobile-cart-total {
+    font-size: 16px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #ffffff;
   }
 
   .pos-mobile-cart-cta {
-    background: rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    background: #ffffff;
     padding: 5px 10px;
-    border-radius: 9999px;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 800;
+    color: var(--primary-hover);
+    white-space: nowrap;
+  }
+
+  /* 2. Bottom Sheet Drawer (Mobile only) */
+  .pos-register-drawer-root {
+    display: none;
+  }
+
+  .pos-register-drawer-root.is-open {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  .pos-register-drawer-root.is-open .pos-register-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    animation: fadeIn 0.18s ease-out;
+  }
+
+  .pos-register-drawer-root.is-open .pos-register-panel {
+    position: relative;
+    top: auto;
+    width: 100%;
+    max-height: 90dvh;
+    border-radius: 24px 24px 0 0;
+    border: none;
+    background: #ffffff;
+    box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.25);
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+    animation: posSheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .pos-register-drawer-root.is-open .pos-drawer-handle-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 10px 0 2px;
+    background: #ffffff;
+  }
+
+  .pos-drawer-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 9999px;
+    background: #cbd5e1;
+  }
+
+  .pos-register-drawer-root.is-open .pos-register-header {
+    padding: 12px 18px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    flex-shrink: 0;
+    background: #ffffff;
+  }
+
+  .pos-register-drawer-root.is-open .pos-drawer-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .pos-register-drawer-root.is-open .pos-drawer-close-btn:active {
+    background: #e2e8f0;
+  }
+
+  .pos-register-drawer-root.is-open .pos-register-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 16px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pos-register-drawer-root.is-open .pos-cart-list {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
   }
 }
 
@@ -3523,11 +3738,6 @@ body {
   .pos-container {
     grid-template-columns: 1fr !important;
     gap: 20px;
-  }
-
-  .pos-register-panel {
-    position: static !important;
-    top: auto;
   }
 }
 
