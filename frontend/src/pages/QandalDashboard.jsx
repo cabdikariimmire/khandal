@@ -59,6 +59,8 @@ import ManageCategoriesUnitsModal from '../components/ManageCategoriesUnitsModal
 import WebsiteOrdersView from '../components/WebsiteOrdersView';
 import ProductRegistrationFields from '../components/ProductRegistrationFields';
 import CategorySubtypesManager from '../components/CategorySubtypesManager';
+import CustomersSection from '../components/CustomersSection';
+import MobileBottomNav from '../components/MobileBottomNav';
 import {
   saveCachedProducts,
   getCachedProducts,
@@ -4870,142 +4872,14 @@ Natiijada:
 
         {/* 5. MACAAMIISHA & SUPPLIERS */}
         {currentTab === 'customers' && (
-          <div>
-            <div className="card-header">
-              <div>
-                <h1 className="card-title">Customers / Macaamiil</h1>
-                <p className="card-subtitle">
-                  Xogta macaamiisha qandalka iyo shirkadaha alaabta laga keensado
-                </p>
-              </div>
-
-              <button
-                id="btn-open-add-customer"
-                className="btn btn-primary"
-                onClick={() => setShowAddCustomer(true)}
-              >
-                <Plus size={18} />
-                <span>New Customer / Macmiil Cusub</span>
-              </button>
-            </div>
-
-            <div className="responsive-split-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
-              <div className="card">
-                <h3 className="card-title" style={{ fontSize: '17px', marginBottom: '14px' }}>
-                  Liiska Macaamiisha ({customers.length})
-                </h3>
-                <div className="table-wrapper">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Magaca</th>
-                        <th>Taleefanka</th>
-                        <th>Deynta Hadda</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {customers.map((c) => (
-                        <tr key={c._id}>
-                          <td style={{ fontWeight: 800 }}>{c.name}</td>
-                          <td>{c.phone || '-'}</td>
-                          <td style={{ fontWeight: 800, color: c.currentDebt > 0 ? '#dc2626' : '#059669' }}>
-                            ${c.currentDebt?.toFixed(2) || '0.00'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Mobile Contact List View */}
-                <div className="mobile-contact-list" style={{ display: 'none' }}>
-                  {customers.map((c) => (
-                    <div key={c._id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #f1f5f9' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
-                        <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#eff6ff', color: '#1e40af', fontWeight: 800, fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          {(c.name || '?').charAt(0).toUpperCase()}
-                        </div>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                          <div style={{ fontSize: '11.5px', color: '#64748b' }}>{c.phone || 'Taleefan ma leh'}</div>
-                        </div>
-                      </div>
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: '10px', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>Deynta</div>
-                        <div style={{ fontWeight: 800, fontSize: '13px', color: c.currentDebt > 0 ? '#dc2626' : '#059669', whiteSpace: 'nowrap' }}>
-                          ${c.currentDebt?.toFixed(2) || '0.00'}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  {customers.length === 0 && (
-                    <div style={{ textAlign: 'center', padding: '24px 10px', color: '#94a3b8', fontSize: '12.5px' }}>
-                      Weli wax macmiil ah lama diiwaangelin.
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="card">
-                <h3 className="card-title" style={{ fontSize: '17px', marginBottom: '14px' }}>
-                  Alaab-qeybiyeyaasha / Suppliers ({suppliers.length})
-                </h3>
-                <div className="table-wrapper">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Shirkadda</th>
-                        <th>Xiriirka</th>
-                        <th>Lagu Leeyahay</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {suppliers.map((s) => (
-                        <tr key={s._id}>
-                          <td>
-                            <div style={{ fontWeight: 800 }}>{s.name}</div>
-                            <div style={{ fontSize: '12px', color: '#64748b' }}>{s.companyName}</div>
-                          </td>
-                          <td>{s.phone || '-'}</td>
-                          <td style={{ fontWeight: 800, color: s.currentPayable > 0 ? '#dc2626' : '#059669' }}>
-                            ${s.currentPayable?.toFixed(2) || '0.00'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Mobile Supplier List View */}
-                <div className="mobile-contact-list" style={{ display: 'none' }}>
-                  {suppliers.map((s) => (
-                    <div key={s._id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #f1f5f9' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
-                        <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#fef3c7', color: '#b45309', fontWeight: 800, fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          {(s.name || '?').charAt(0).toUpperCase()}
-                        </div>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</div>
-                          <div style={{ fontSize: '11.5px', color: '#64748b' }}>{s.companyName || s.phone || 'Xiriir ma leh'}</div>
-                        </div>
-                      </div>
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: '10px', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>Lagu leeyahay</div>
-                        <div style={{ fontWeight: 800, fontSize: '13px', color: s.currentPayable > 0 ? '#dc2626' : '#059669', whiteSpace: 'nowrap' }}>
-                          ${s.currentPayable?.toFixed(2) || '0.00'}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  {suppliers.length === 0 && (
-                    <div style={{ textAlign: 'center', padding: '24px 10px', color: '#94a3b8', fontSize: '12.5px' }}>
-                      Weli wax alaab-qeybiye ah lama diiwaangelin.
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
+          <CustomersSection
+            customers={customers}
+            suppliers={suppliers}
+            salesHistory={salesHistory}
+            debts={debts}
+            onAddCustomer={() => setShowAddCustomer(true)}
+            onViewReceipt={(sale) => setCompletedSale(sale)}
+          />
         )}
 
         {/* 6. KHARASHAADKA */}
@@ -7995,6 +7869,19 @@ Natiijada:
           setUnitsList(units);
           loadCategoriesAndUnits();
           notify('Qaybaha iyo Qiyaasaha si guul leh ayaa loo cusbooneysiiyey.');
+        }}
+      />
+
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      <MobileBottomNav
+        currentTab={currentTab}
+        hasMenuPermission={hasMenuPermission}
+        onSelectTab={(tabKey) => {
+          setCurrentTab(tabKey);
+          if (setMobileMenuOpen) setMobileMenuOpen(false);
+        }}
+        onOpenMore={() => {
+          if (setMobileMenuOpen) setMobileMenuOpen((prev) => !prev);
         }}
       />
     </div>

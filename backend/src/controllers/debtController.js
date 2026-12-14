@@ -82,15 +82,59 @@ const createDebt = async (req, res) => {
       });
     }
 
-    const total = Number(amount);
+    const total = roundMoney(amount);
+    const cleanPartyName = partyName.trim();
+    const cleanPartyPhone = String(partyPhone || '').trim();
+    const normalizePhoneDigits = (val) => String(val || '').replace(/\D/g, '');
+
+    let finalCustomerId = customerId || null;
+    let finalSupplierId = supplierId || null;
+
+    // Anyone who takes customer_debt MUST exist in Customers and be linked to it
+    if (type === 'customer_debt') {
+      let existingCustomer = null;
+      if (finalCustomerId) {
+        existingCustomer = await Customer.findOne({ _id: finalCustomerId, qandalId });
+        if (!existingCustomer) finalCustomerId = null;
+      }
+
+      if (!finalCustomerId) {
+        const allCustomers = await Customer.find({ qandalId });
+        const targetPhoneDigits = normalizePhoneDigits(cleanPartyPhone);
+        const targetNameLower = cleanPartyName.toLowerCase();
+
+        existingCustomer = allCustomers.find((c) => {
+          const cPhoneDigits = normalizePhoneDigits(c.phone);
+          if (targetPhoneDigits && cPhoneDigits && targetPhoneDigits === cPhoneDigits) return true;
+          return String(c.name || '').trim().toLowerCase() === targetNameLower;
+        });
+
+        if (existingCustomer) {
+          finalCustomerId = existingCustomer._id;
+          if (!existingCustomer.phone && cleanPartyPhone) {
+            existingCustomer.phone = cleanPartyPhone;
+            await existingCustomer.save();
+          }
+        } else {
+          const newCustomer = await Customer.create({
+            qandalId,
+            name: cleanPartyName,
+            phone: cleanPartyPhone,
+            currentDebt: 0,
+            notes: 'Si toos ah loogu daray deyn (Auto-created from Debts)',
+          });
+          finalCustomerId = newCustomer._id;
+        }
+      }
+    }
 
     const debt = await Debt.create({
       qandalId,
       type,
-      customerId: customerId || null,
-      supplierId: supplierId || null,
-      partyName: partyName.trim(),
-      partyPhone: partyPhone || '',
+      customerId: finalCustomerId,
+      supplierId: finalSupplierId,
+      partyName: cleanPartyName,
+      partyPhone: cleanPartyPhone,
       title: title.trim(),
       originalAmount: total,
       remainingAmount: total,
@@ -99,16 +143,10 @@ const createDebt = async (req, res) => {
       notes: notes || '',
     });
 
-    if (type === 'customer_debt' && customerId) {
-      await Customer.findOneAndUpdate(
-        { _id: customerId, qandalId },
-        { $inc: { currentDebt: total } }
-      );
-    } else if (type === 'supplier_payable' && supplierId) {
-      await Supplier.findOneAndUpdate(
-        { _id: supplierId, qandalId },
-        { $inc: { currentPayable: total } }
-      );
+    if (type === 'customer_debt' && finalCustomerId) {
+      await syncPartyBalance({ qandalId, type: 'customer_debt', customerId: finalCustomerId });
+    } else if (type === 'supplier_payable' && finalSupplierId) {
+      await syncPartyBalance({ qandalId, type: 'supplier_payable', supplierId: finalSupplierId });
     }
 
     return res.status(201).json({
