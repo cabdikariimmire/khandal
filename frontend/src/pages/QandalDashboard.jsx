@@ -7383,8 +7383,8 @@ Natiijada:
 
       {/* MODAL: RECEIVE STOCK */}
       {stockReceivingProduct && (
-        <div className="modal-overlay">
-          <div className="modal-card" style={{ maxWidth: '460px' }}>
+        <div className="modal-overlay stock-receive-overlay">
+          <div className="modal-card stock-receive-modal" style={{ maxWidth: '460px' }}>
             <div className="modal-header">
               <h2 className="modal-title">+ Soo geli stock</h2>
               <button className="modal-close" type="button" onClick={() => setStockReceivingProduct(null)}><X size={20} /></button>

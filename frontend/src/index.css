@@ -1940,6 +1940,11 @@ body {
   animation: fadeIn 0.15s ease-out;
 }
 
+/* Keep the receive-stock form above the fixed mobile navigation. */
+.stock-receive-overlay {
+  z-index: 1000;
+}
+
 .modal-card {
   background: #ffffff;
   border-radius: var(--radius-xl);
@@ -4562,6 +4567,13 @@ body {
     border-bottom-right-radius: 0;
     border-top-left-radius: var(--radius-xl);
     border-top-right-radius: var(--radius-xl);
+  }
+
+  .stock-receive-modal {
+    /* The modal owns the scroll, while its action row stays reachable above
+       Android/browser safe areas and the fixed bottom navigation. */
+    max-height: calc(100dvh - 10px);
+    padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px));
   }
 
   .modal-title {
